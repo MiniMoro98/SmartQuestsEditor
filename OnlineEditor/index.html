@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SmartQuests Editor</title>
+<style>
+:root{--bg:#f3f4f0;--fg:#1c1d1b;--pn:#fff;--bd:#d3d6cf;--ac:#2b7a4b;--mu:#6a6d66}
+@media(prefers-color-scheme:dark){:root{--bg:#161815;--fg:#e6e8e2;--pn:#222421;--bd:#393c37;--ac:#5cc184;--mu:#9a9d95}}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:flex;flex-direction:column;font:14px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--pn);border:1px solid var(--bd);border-radius:6px;padding:5px 9px}
+button{cursor:pointer}button:hover,input:focus,textarea:focus,select:focus{border-color:var(--ac);outline:2px solid color-mix(in srgb,var(--ac) 35%,transparent);outline-offset:0}
+button.pri{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}
+input[type=checkbox]{width:auto;accent-color:var(--ac)}
+textarea{width:100%;resize:vertical;font:13px ui-monospace,Consolas,monospace}
+#bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--bd);background:var(--pn)}
+.grow{flex:1}.sep{width:1px;height:22px;background:var(--bd);margin:0 4px}.mu{color:var(--mu)}
+#app{flex:1;display:flex;min-height:0}
+#side{width:240px;padding:10px;border-right:1px solid var(--bd);display:flex;flex-direction:column;gap:6px}
+#side input{width:100%}
+#list{flex:1;overflow:auto;list-style:none;margin:0;padding:0;border:1px solid var(--bd);border-radius:6px;background:var(--pn)}
+#list li{padding:5px 10px;cursor:pointer;border-bottom:1px solid var(--bd);overflow-wrap:anywhere}
+#list li.sel{background:var(--ac);color:#fff}#list li.off{color:var(--mu)}#list li.sel.off{color:#d8ecdf}
+#main{flex:1;overflow:auto;padding:12px 16px}
+#tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}
+#tabs button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+#pal{display:flex;flex-wrap:wrap;gap:3px;margin-bottom:10px;align-items:center}
+#pal button{padding:1px 6px;font:12px ui-monospace,Consolas,monospace;background:#1a0b2e;border-color:#1a0b2e}
+.pane{display:none}.pane.on{display:block}
+.g{display:grid;grid-template-columns:minmax(150px,max-content) 1fr;gap:8px 12px;align-items:start;max-width:780px}
+.g>label{padding-top:6px}
+.chk{max-height:190px;overflow:auto;border:1px solid var(--bd);border-radius:6px;padding:6px;background:var(--pn);max-width:780px}
+.chk label{display:block}
+.pv{background:#1a0b2e;color:#fff;border-radius:6px;padding:10px;font:13px/1.5 ui-monospace,Consolas,monospace;min-height:60px;max-width:780px;margin-top:8px}
+#cond{border-collapse:collapse}#cond td,#cond th{padding:3px 8px 3px 0;text-align:left}
+#main.off>:not(#empty){display:none}#empty{display:none;padding:60px 20px;text-align:center}#main.off #empty{display:block}
+#st{padding:4px 12px;border-top:1px solid var(--bd);color:var(--mu);min-height:26px}
+dialog{border:1px solid var(--bd);border-radius:10px;background:var(--pn);color:var(--fg);width:min(520px,94vw)}
+dialog::backdrop{background:#0008}
+@media(max-width:760px){#app{flex-direction:column}#side{width:auto;max-height:34vh;border-right:0;border-bottom:1px solid var(--bd)}.g{grid-template-columns:1fr}.g>label{padding-top:0}}
+</style>
+</head>
+<body>
+<header id="bar">
+ <button id="bOpen" data-i="open"></button>
+ <button id="bSave" class="pri" data-i="save"></button>
+ <span class="sep"></span>
+ <button id="bNew" data-i="new"></button>
+ <button id="bDup" data-i="dup"></button>
+ <button id="bDel" data-i="del"></button>
+ <span class="sep"></span>
+ <button id="bImp" data-i="imp"></button>
+ <button id="bExp" data-i="exp"></button>
+ <span class="grow"></span>
+ <span id="fname" class="mu"></span>
+ <select id="lang" aria-label="Language"><option value="it">Italiano</option><option value="en">English</option></select>
+</header>
+<div id="app">
+ <aside id="side">
+  <input id="q" type="search" data-ph="search">
+  <ul id="list"></ul>
+  <div id="cnt" class="mu"></div>
+ </aside>
+ <main id="main" class="off">
+  <div id="empty"><p data-i="empty"></p><button class="pri" id="bOpen2" data-i="open"></button></div>
+  <nav id="tabs">
+   <button class="on" data-tab="0" data-i="tGen"></button>
+   <button data-tab="1" data-i="tDisp"></button>
+   <button data-tab="2" data-i="tRew"></button>
+   <button data-tab="3" data-i="tCond"></button>
+  </nav>
+  <div id="pal"></div>
+  <div id="form">
+   <section class="pane on" data-p="0">
+    <div class="g">
+     <label for="fName" data-i="name"></label><input id="fName" type="text">
+     <label for="fEn" data-i="enable"></label><span><input id="fEn" type="checkbox"></span>
+     <label for="fCat" data-i="cat"></label><input id="fCat" type="text">
+     <label for="fRep" data-i="rep"></label><input id="fRep" type="text" style="width:9em">
+     <label for="fGui" data-i="gui"></label><span><input id="fGui" type="checkbox"></span>
+     <label for="fCom" data-i="comm"></label><span><input id="fCom" type="checkbox"></span>
+     <label for="fWorlds" data-i="worlds"></label><textarea id="fWorlds" rows="3"></textarea>
+     <label for="fTime" data-i="timeout"></label><textarea id="fTime" rows="3"></textarea>
+     <label data-i="unlock"></label>
+     <div><div id="fUnlock" class="chk"></div><div class="mu" data-i="unlockHint"></div></div>
+    </div>
+   </section>
+   <section class="pane" data-p="1">
+    <div class="g">
+     <label for="fDItem" data-i="gItem"></label><input id="fDItem" type="text" list="dlItems">
+     <label for="fTitle" data-i="title"></label><input id="fTitle" type="text">
+     <label for="fLore" data-i="lore"></label><textarea id="fLore" rows="8"></textarea>
+    </div>
+    <div class="mu" style="margin-top:10px" data-i="preview"></div>
+    <div id="pvD" class="pv"></div>
+   </section>
+   <section class="pane" data-p="2">
+    <div class="g">
+     <label for="fMoney" data-i="money"></label><input id="fMoney" type="text" style="width:9em">
+     <label for="fExp" data-i="exp2"></label><input id="fExp" type="text" style="width:9em">
+     <label for="fRItem" data-i="ritem"></label><input id="fRItem" type="text" style="width:14em">
+     <label for="fRmsg" data-i="rmsg"></label><textarea id="fRmsg" rows="4"></textarea>
+     <label for="fCmds" data-i="cmds"></label><textarea id="fCmds" rows="5"></textarea>
+     <label for="itemList" data-i="citems"></label>
+     <div>
+      <select id="itemList" size="5" style="width:100%"></select>
+      <div style="margin-top:6px;display:flex;gap:6px">
+       <button id="iAdd" data-i="add"></button><button id="iEdit" data-i="edit"></button><button id="iRm" data-i="rm"></button>
+      </div>
+     </div>
+    </div>
+    <div class="mu" style="margin-top:10px" data-i="preview"></div>
+    <div id="pvR" class="pv"></div>
+   </section>
+   <section class="pane" data-p="3">
+    <table id="cond"></table>
+    <p id="hint" class="mu"></p>
+    <p class="mu" data-i="condHint"></p>
+   </section>
+  </div>
+ </main>
+</div>
+<div id="st"></div>
+
+<datalist id="dlItems"></datalist>
+<datalist id="dlObj"></datalist>
+<input id="fileIn" type="file" accept=".yml,.yaml,text/yaml" hidden>
+<input id="impIn" type="file" accept=".yml,.yaml,text/yaml" hidden>
+
+<dialog id="dItem">
+ <form method="dialog">
+  <h3 data-i="dTitle" style="margin-top:0"></h3>
+  <div class="g">
+   <label for="iKey" data-i="key"></label><input id="iKey" type="text">
+   <label for="iItem" data-i="item"></label><input id="iItem" type="text" list="dlItems">
+   <label for="iAmt" data-i="amt"></label><input id="iAmt" type="text" style="width:6em">
+   <label for="iName" data-i="iname"></label><input id="iName" type="text">
+   <label for="iLore" data-i="ilore"></label><textarea id="iLore" rows="3"></textarea>
+   <label for="iEnch" data-i="ench"></label><textarea id="iEnch" rows="2"></textarea>
+   <label for="iFlags" data-i="flags"></label><textarea id="iFlags" rows="2"></textarea>
+   <label for="iCmd">custom-model-data</label><input id="iCmd" type="text" style="width:6em">
+  </div>
+  <p style="text-align:right;margin-bottom:0"><button value="cancel" data-i="cancel"></button> <button type="button" id="iOk" class="pri" data-i="ok"></button></p>
+ </form>
+</dialog>
+<dialog id="dAsk"><p id="aMsg" style="white-space:pre-line"></p><div id="aBtn" style="display:flex;gap:6px;justify-content:flex-end"></div></dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js"></script>
+<script>
+"use strict";
+/* ---------- i18n ---------- */
+const T={
+it:{open:"Apri…",save:"Salva",new:"Nuova",dup:"Duplica",del:"Elimina",imp:"Importa .yml",exp:"Esporta .yml",search:"Cerca missione…",quests:"%s missioni",
+tGen:"Generale",tDisp:"Aspetto (GUI)",tRew:"Ricompense",tCond:"Condizioni",name:"Nome (label)",enable:"Abilitata",cat:"Categoria",rep:"Ripetibile (secondi, 0 = no)",
+gui:"Visibile nella GUI di default",comm:"Community quest",worlds:"Disabilita nei mondi (uno per riga)",timeout:"Comandi al timeout (uno per riga)",unlock:"Sblocca dopo aver completato",
+unlockHint:"Nessuna selezione = sempre sbloccata (scrive “none”).",gItem:"Item GUI",title:"Titolo",lore:"Lore (%p<n>% = progresso della condizione n)",preview:"Anteprima",
+money:"Money",exp2:"Exp",ritem:"Item (es. APPLE 1)",rmsg:"Messaggio ricompensa",cmds:"Comandi (%player% = nome giocatore)",citems:"Item personalizzati (rewards.items)",
+add:"Aggiungi",edit:"Modifica",rm:"Rimuovi",cType:"Tipo",cObj:"Oggetto",cAmt:"Quantità",cRm:"Rimuovi item",
+condHint:"Le condizioni vuote (“-”) vengono ignorate. “Rimuovi item” serve per il tipo inventory.",hintUsed:"Oggetti già usati nel file per “%s”: %s",
+noFile:"(nessun file)",empty:"Apri un file quests.yml oppure trascinalo qui.",palHint:"Clicca prima in un campo di testo, poi su un codice colore.",
+eYaml:"Il file non contiene una mappa YAML valida.",eName:"Il nome della missione non può essere vuoto.",eSpace:"Il nome della missione non può contenere spazi (viene usato nei comandi).",
+eDup:"Esiste già una missione chiamata “%s”.",eRep:"“Ripetibile” deve essere un intero (secondi, 0 = disattivato).",eNum:"%s deve essere un numero.",eAmt:"Condizione %s: la quantità deve essere un numero.",
+pNew:"Nome (label) della nuova missione:",pDup:"Nome della copia:",cDel:"Eliminare la missione “%s”?",discard:"Ci sono modifiche non salvate. Continuare e perderle?",
+wUnlock:"“%s”: unlockmission punta a “%s” che non esiste.",wCond:"“%s”: nessuna condizione in “mission”.",more:"… e altri %s",saveAny:"Salvare comunque?",
+impAsk:"Trovate %s missioni.\n\nUnirle a quelle esistenti (le omonime vengono sovrascritte) oppure sostituire tutto?",merge:"Unisci",replace:"Sostituisci",cancel:"Annulla",ok:"OK",
+renamed:"Missione rinominata in “%s” (riferimenti aggiornati).",opened:"Aperto %s (%s missioni).",saved:"Salvato: %s",exported:"Esportato: %s",imported:"Importate %s missioni da %s.",
+removed:"Missione “%s” eliminata.",cleaned:" Rimossa da unlockmission di: %s",readErr:"Errore di lettura: %s",
+dTitle:"Item ricompensa personalizzato",key:"Chiave (id interno)",item:"Item (Material)",amt:"Quantità",iname:"Nome",ilore:"Lore (una riga per riga)",ench:"Enchantments (es. DAMAGE_ALL:1)",flags:"Flags (es. HIDE_ENCHANTS)",
+eKey:"La chiave è obbligatoria e non può contenere spazi.",eItem:"Indica l’item.",eIAmt:"La quantità deve essere un intero.",eCmd:"custom-model-data deve essere un intero.",eKeyDup:"Esiste già un item con chiave “%s”."},
+en:{open:"Open…",save:"Save",new:"New",dup:"Duplicate",del:"Remove",imp:"Import .yml",exp:"Export .yml",search:"Search quest…",quests:"%s quests",
+tGen:"General",tDisp:"Display (GUI)",tRew:"Rewards",tCond:"Conditions",name:"Name (label)",enable:"Enable",cat:"Category",rep:"Repeatable (seconds, 0 = off)",
+gui:"Gui view default",comm:"Community quest",worlds:"Disable worlds (one per line)",timeout:"Timeout commands (one per line)",unlock:"Unlock mission (complete first)",
+unlockHint:"No selection = always unlocked (writes “none”).",gItem:"GUI item",title:"Title",lore:"Lore (%p<n>% = progress of condition n)",preview:"Preview",
+money:"Money",exp2:"Exp",ritem:"Item (e.g. APPLE 1)",rmsg:"Reward message",cmds:"Commands (%player% = player name)",citems:"Custom items (rewards.items)",
+add:"Add",edit:"Edit",rm:"Remove",cType:"Type",cObj:"Object",cAmt:"Amount",cRm:"Remove item",
+condHint:"Empty conditions (“-”) are ignored. “Remove item” is used by the inventory type.",hintUsed:"Objects already used in the file for “%s”: %s",
+noFile:"(no file)",empty:"Open a quests.yml file or drop it here.",palHint:"Click a text field first, then a color code.",
+eYaml:"The file does not contain a valid YAML mapping.",eName:"The quest name cannot be empty.",eSpace:"The quest name cannot contain spaces (it is used in commands).",
+eDup:"A quest named “%s” already exists.",eRep:"“Repeatable” must be an integer (seconds, 0 = disabled).",eNum:"%s must be a number.",eAmt:"Condition %s: the amount must be a number.",
+pNew:"Name (label) of the new quest:",pDup:"Name of the copy:",cDel:"Remove the quest “%s”?",discard:"There are unsaved changes. Continue and lose them?",
+wUnlock:"“%s”: unlockmission points to “%s” which does not exist.",wCond:"“%s”: no conditions in “mission”.",more:"… and %s more",saveAny:"Save anyway?",
+impAsk:"Found %s quests.\n\nMerge them with the existing ones (same-name quests are overwritten) or replace everything?",merge:"Merge",replace:"Replace",cancel:"Cancel",ok:"OK",
+renamed:"Quest renamed to “%s” (references updated).",opened:"Opened %s (%s quests).",saved:"Saved: %s",exported:"Exported: %s",imported:"Imported %s quests from %s.",
+removed:"Quest “%s” removed.",cleaned:" Removed from unlockmission of: %s",readErr:"Read error: %s",
+dTitle:"Custom reward item",key:"Key (internal id)",item:"Item (Material)",amt:"Amount",iname:"Name",ilore:"Lore (one line per row)",ench:"Enchantments (e.g. DAMAGE_ALL:1)",flags:"Flags (e.g. HIDE_ENCHANTS)",
+eKey:"The key is required and cannot contain spaces.",eItem:"Please specify the item.",eIAmt:"The amount must be an integer.",eCmd:"custom-model-data must be an integer.",eKeyDup:"An item with key “%s” already exists."}};
+let L;try{L=localStorage.getItem("sqLang")}catch(e){}
+if(!T[L])L=(navigator.language||"").slice(0,2)==="it"?"it":"en";
+const t=(k,...a)=>{let s=T[L][k]??k;a.forEach(v=>{s=s.replace("%s",v)});return s};
+
+/* ---------- constants & helpers ---------- */
+const TYPES="kill break place enchant fishing claim consume world tame breed shear craft crafter brew click interact money exp region farm effect trade sleep mythicmob playtime move inventory achievement biome smelt".split(" ");
+const ITEMS="APPLE ARROW BOW BOOK BREAD CHEST CLOCK COAL COBBLESTONE COMPASS COOKIE DIAMOND DIAMOND_AXE DIAMOND_PICKAXE DIAMOND_SWORD DIRT DIRT_PATH EMERALD ENCHANTED_BOOK EXPERIENCE_BOTTLE FISHING_ROD GLASS GOLD_INGOT GRASS_BLOCK IRON_AXE IRON_INGOT IRON_PICKAXE IRON_SWORD MAP NETHER_STAR OAK_DOOR OAK_LOG PAPER PLAYER_HEAD POTION SHIELD STONE SUGAR_CANE TORCH WHEAT".split(" ");
+const COL={0:"#000",1:"#00A",2:"#0A0",3:"#0AA",4:"#A00",5:"#A0A",6:"#FA0",7:"#AAA",8:"#555",9:"#55F",a:"#5F5",b:"#5FF",c:"#F55",d:"#F5A5F5",e:"#FF5",f:"#FFF"};
+const KEYS=["enable","unlockmission","category","repeatable","gui-view-default","community-quest","disable-worlds","display","rewards","timeout","mission"];
+const DEF="# SmartQuests - quests.yml\n# Generated by SmartQuests Editor (web)\n\n";
+const OPT={lineWidth:-1,noRefs:true,noArrayIndent:true};
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],V=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const attr=s=>esc(s).replace(/"/g,"&quot;");
+const cl=o=>JSON.parse(JSON.stringify(o));
+const opts=a=>a.map(x=>`<option value="${attr(x)}">`).join("");
+const lines=id=>{const a=V(id).value.split("\n");while(a.length&&!a[a.length-1].trim())a.pop();return a};
+const ordered=(d,order)=>{const o={};order.forEach(k=>{if(k in d)o[k]=d[k]});for(const k in d)if(!(k in o))o[k]=d[k];return o};
+const num=(s,label)=>{s=s.trim();if(s==="")return 0;const v=+s.replace(",",".");if(isNaN(v))throw Error(t("eNum",label));return v};
+const status=m=>{V("st").textContent=m};
+
+/* ---------- state ---------- */
+let Q={},H=DEF,X={},cur=null,dirty=false,loading=false,handle=null,fname="",items={},orig=[],S={},lastF=null;
+
+/* ---------- file read / write ---------- */
+function parse(text){
+ const m=text.match(/^quests:\s*$/m),d=jsyaml.load(text)||{};
+ if(typeof d!=="object"||Array.isArray(d))throw Error(t("eYaml"));
+ const q=d.quests||{},o={};delete d.quests;
+ for(const k in q)o[k]=(q[k]&&typeof q[k]==="object")?q[k]:{};
+ return{head:m?text.slice(0,m.index):"",q:o,x:d};
+}
+function dump(){
+ let s=H.trim()?H.replace(/\n+$/,"")+"\n\n":"";s+="quests:\n";
+ for(const n in Q)s+="\n"+jsyaml.dump({[n]:Q[n]},OPT).replace(/^(?=.)/gm,"  ");
+ return s+(Object.keys(X).length?"\n"+jsyaml.dump(X,OPT):"");
+}
+function dl(txt,name){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/yaml"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+const condsOf=q=>Object.entries(q.mission||{}).map(([k,v])=>[parseInt(k)||1e6,v&&typeof v==="object"?v:{}]).sort((a,b)=>a[0]-b[0]).map(e=>cl(e[1]));
+const unlockOf=q=>{const u=q.unlockmission;return!u||u==="none"?[]:typeof u==="string"?[u]:u.map(String)};
+const tpl=n=>({enable:true,unlockmission:"none",category:"type",repeatable:0,"gui-view-default":true,"community-quest":false,"disable-worlds":[],
+ display:{item:"PAPER",title:"&aQuest "+n,lore:["&eProgression:","&fProgress: %p1%","","&eRewards:"]},
+ rewards:{message:["&6Rewards:"],commands:[],money:0,exp:0},mission:{"1":{type:"break",object:"STONE",amount:1}}});
+
+/* ---------- Minecraft preview ---------- */
+function mc(ls){
+ return ls.map(l=>{
+  let c="f",b=0,i=0,u=0,s=0,p=0,h="";
+  const sp=x=>x?`<span style="color:${COL[c]};${b?"font-weight:bold;":""}${i?"font-style:italic;":""}${u||s?"text-decoration:"+(u?"underline ":"")+(s?"line-through":"")+";":""}">${esc(x)}</span>`:"";
+  l.replace(/[&§]([0-9a-fk-or])/gi,(m,k,o)=>{
+   h+=sp(l.slice(p,o));p=o+2;k=k.toLowerCase();
+   if(COL[k]){c=k;b=i=u=s=0}else if(k==="l")b=1;else if(k==="o")i=1;else if(k==="n")u=1;else if(k==="m")s=1;else if(k==="r"){c="f";b=i=u=s=0}
+   return m});
+  return h+sp(l.slice(p));
+ }).join("<br>");
+}
+
+/* ---------- list / form ---------- */
+function suggest(){
+ S={};const it=new Set(ITEMS);
+ for(const q of Object.values(Q)){
+  condsOf(q).forEach(c=>{if(c.type&&c.object!=null&&c.object!=="")(S[c.type]??=new Set()).add(String(c.object))});
+  const i=(q.display||{}).item;if(i)it.add(String(i));
+ }
+ V("dlItems").innerHTML=opts([...it].sort());
+}
+function renderList(){
+ const f=V("q").value.toLowerCase();
+ V("list").innerHTML=Object.keys(Q).filter(n=>n.toLowerCase().includes(f)).map(n=>`<li data-n="${attr(n)}" class="${n===cur?"sel ":""}${Q[n].enable===false?"off":""}">${esc(n)}</li>`).join("");
+ V("cnt").textContent=t("quests",Object.keys(Q).length);
+}
+function upd(){
+ V("pvD").innerHTML=mc([V("fTitle").value,...lines("fLore")]);
+ V("pvR").innerHTML=mc(lines("fRmsg"));
+ const n=(fname||t("noFile"))+(dirty?" *":"");V("fname").textContent=n;document.title="SmartQuests Editor – "+n;
+}
+function renderItems(){V("itemList").innerHTML=Object.entries(items).map(([k,v])=>`<option value="${attr(k)}">${esc(k)} – ${esc(v.item??"?")} x${esc(v.amount??1)}</option>`).join("")}
+function load(n){
+ loading=true;cur=n;const q=Q[n],d=q.display||{},r=q.rewards||{};
+ V("fName").value=n;V("fEn").checked=q.enable!==false;V("fCat").value=q.category??"";V("fRep").value=q.repeatable??0;
+ V("fGui").checked=q["gui-view-default"]!==false;V("fCom").checked=!!q["community-quest"];
+ V("fWorlds").value=(q["disable-worlds"]||[]).join("\n");V("fTime").value=(q.timeout||[]).join("\n");
+ const un=unlockOf(q);
+ V("fUnlock").innerHTML=Object.keys(Q).filter(k=>k!==n).map(k=>`<label><input type="checkbox" value="${attr(k)}"${un.includes(k)?" checked":""}> ${esc(k)}</label>`).join("");
+ V("fDItem").value=d.item??"";V("fTitle").value=d.title??"";V("fLore").value=(d.lore||[]).join("\n");
+ V("fMoney").value=r.money??0;V("fExp").value=r.exp??0;V("fRItem").value=r.item??"";
+ V("fRmsg").value=(r.message||[]).join("\n");V("fCmds").value=(r.commands||[]).join("\n");
+ items=cl(r.items||{});renderItems();
+ orig=Array(10).fill({});condsOf(q).forEach((c,i)=>{if(i<10)orig[i]=c});
+ for(let i=0;i<10;i++){
+  const c=orig[i],s=V("c"+i+"t"),ty=String(c.type??"-");
+  if(![...s.options].some(o=>o.value===ty))s.add(new Option(ty,ty));
+  s.value=ty;V("c"+i+"o").value=c.object??"";V("c"+i+"a").value=c.amount??"";V("c"+i+"r").checked=!!c["remove-item"];
+ }
+ V("hint").textContent="";$("#main").classList.remove("off");loading=false;upd();renderList();
+}
+function collect(){
+ const old=Q[cur],name=V("fName").value.trim();
+ if(!name)throw Error(t("eName"));if(/\s/.test(name))throw Error(t("eSpace"));
+ if(name!==cur&&name in Q)throw Error(t("eDup",name));
+ const rep=V("fRep").value.trim()||"0";if(!/^-?\d+$/.test(rep))throw Error(t("eRep"));
+ const un=$$("#fUnlock input:checked").map(e=>e.value);
+ const f={enable:V("fEn").checked,unlockmission:un.length?un:"none",category:V("fCat").value.trim(),repeatable:+rep,
+  "gui-view-default":V("fGui").checked,"community-quest":V("fCom").checked,"disable-worlds":lines("fWorlds").map(s=>s.trim()).filter(Boolean)};
+ f.display=ordered({...(old.display||{}),item:V("fDItem").value.trim(),title:V("fTitle").value,lore:lines("fLore")},["item","title","lore"]);
+ const r={...(old.rewards||{}),message:lines("fRmsg"),commands:lines("fCmds").filter(s=>s.trim()),money:num(V("fMoney").value,"Money"),exp:num(V("fExp").value,"Exp")};
+ const ri=V("fRItem").value.trim();if(ri)r.item=ri;else delete r.item;
+ if(Object.keys(items).length)r.items=cl(items);else delete r.items;
+ f.rewards=ordered(r,["message","commands","money","exp","item","items"]);
+ const to=lines("fTime").filter(s=>s.trim());if(to.length)f.timeout=to;
+ const m={};let n=0;
+ for(let i=0;i<10;i++){
+  const ty=V("c"+i+"t").value.trim();if(!ty||ty==="-")continue;n++;
+  const c={...orig[i],type:ty,object:V("c"+i+"o").value.trim()},a=V("c"+i+"a").value.trim();
+  c.amount=a===""?1:Number(a.replace(",","."));if(isNaN(c.amount))throw Error(t("eAmt",i+1));
+  if(V("c"+i+"r").checked||"remove-item" in c)c["remove-item"]=V("c"+i+"r").checked;
+  m[n]=ordered(c,["type","object","amount","remove-item"]);
+ }
+ f.mission=m;
+ const res=ordered(f,KEYS);for(const k in old)if(!(k in res))res[k]=old[k];
+ return[name,res];
+}
+function commit(){
+ if(cur===null||loading)return true;
+ let r;try{r=collect()}catch(e){alert(e.message);return false}
+ const[name,q]=r;
+ if(name!==cur){
+  const nq={};for(const k in Q)nq[k===cur?name:k]=k===cur?q:Q[k];
+  for(const k in nq){const u=unlockOf(nq[k]);if(u.includes(cur))nq[k].unlockmission=u.map(x=>x===cur?name:x)}
+  Q=nq;cur=name;status(t("renamed",name));
+ }else if(JSON.stringify(q)!==JSON.stringify(Q[cur]))Q[cur]=q;else return true;
+ dirty=true;suggest();renderList();upd();return true;
+}
+function pick(n){if(n===cur||!commit())return;load(n)}
+function showFirst(){const k=Object.keys(Q);if(k.length)load(k[0]);else{cur=null;$("#main").classList.add("off");renderList();upd()}}
+
+/* ---------- dialogs ---------- */
+function ask(msg,ls){return new Promise(r=>{
+ const d=V("dAsk");V("aMsg").textContent=msg;V("aBtn").innerHTML="";let v=-1;
+ ls.forEach((l,i)=>{const b=document.createElement("button");b.textContent=l;b.onclick=()=>{v=i;d.close()};V("aBtn").append(b)});
+ d.onclose=()=>r(v);d.showModal();
+})}
+function itemDlg(key,data){return new Promise(res=>{
+ const d=V("dItem");
+ V("iKey").value=key;V("iItem").value=data.item??"";V("iAmt").value=data.amount??1;V("iName").value=data.name??"";
+ V("iLore").value=(data.lore||[]).join("\n");V("iEnch").value=(data.enchantments||[]).join("\n");V("iFlags").value=(data.flags||[]).join("\n");V("iCmd").value=data["custom-model-data"]??"";
+ let out=null;
+ V("iOk").onclick=()=>{
+  const k=V("iKey").value.trim(),it=V("iItem").value.trim(),a=V("iAmt").value.trim()||"1",c=V("iCmd").value.trim(),ls=id=>V(id).value.split("\n").map(s=>s.trim()).filter(Boolean);
+  if(!k||/\s/.test(k))return alert(t("eKey"));if(!it)return alert(t("eItem"));
+  if(!/^-?\d+$/.test(a))return alert(t("eIAmt"));if(c&&!/^-?\d+$/.test(c))return alert(t("eCmd"));
+  const o={item:it,amount:+a};
+  if(V("iName").value.trim())o.name=V("iName").value;
+  const lo=V("iLore").value.split("\n");while(lo.length&&!lo[lo.length-1].trim())lo.pop();
+  if(lo.length)o.lore=lo;if(ls("iEnch").length)o.enchantments=ls("iEnch");if(ls("iFlags").length)o.flags=ls("iFlags");if(c)o["custom-model-data"]=+c;
+  out=[k,o];d.close();
+ };
+ d.onclose=()=>res(out);d.showModal();
+})}
+async function addItem(){const r=await itemDlg("",{});if(!r)return;if(r[0] in items)return alert(t("eKeyDup",r[0]));items[r[0]]=r[1];renderItems();touch()}
+async function editItem(){
+ const k=V("itemList").value;if(!k)return;const r=await itemDlg(k,items[k]);if(!r)return;
+ const n={};for(const x in items){if(x===k)n[r[0]]=r[1];else n[x]=items[x]}items=n;renderItems();touch();
+}
+function rmItem(){const k=V("itemList").value;if(!k)return;delete items[k];renderItems();touch()}
+
+/* ---------- actions ---------- */
+function touch(){if(loading)return;dirty=true;upd()}
+function badName(n){return!n||/\s/.test(n)?t("eSpace"):n in Q?t("eDup",n):null}
+function newQ(){
+ if(!commit())return;const n=(prompt(t("pNew"))||"").trim();if(!n)return;
+ const e=badName(n);if(e)return alert(e);
+ Q[n]=tpl(n);dirty=true;suggest();load(n);
+}
+function dupQ(){
+ if(cur===null||!commit())return;const n=(prompt(t("pDup"),cur+"_copy")||"").trim();if(!n)return;
+ const e=badName(n);if(e)return alert(e);
+ Q[n]=cl(Q[cur]);dirty=true;load(n);
+}
+function delQ(){
+ if(cur===null||!confirm(t("cDel",cur)))return;
+ const g=cur,cleaned=[];delete Q[g];
+ for(const k in Q){const u=unlockOf(Q[k]);if(u.includes(g)){const w=u.filter(x=>x!==g);Q[k].unlockmission=w.length?w:"none";cleaned.push(k)}}
+ dirty=true;cur=null;suggest();showFirst();
+ status(t("removed",g)+(cleaned.length?t("cleaned",cleaned.join(", ")):""));
+}
+function canLeave(){return(cur===null||commit())&&(!dirty||confirm(t("discard")))}
+function loadText(text,name){
+ try{const p=parse(text);Q=p.q;H=p.head||DEF;X=p.x}catch(e){return alert(t("readErr",e.message))}
+ fname=name;dirty=false;cur=null;suggest();showFirst();status(t("opened",name,Object.keys(Q).length));
+}
+async function openF(){
+ if(!canLeave())return;
+ if(window.showOpenFilePicker){
+  try{const[h]=await showOpenFilePicker({types:[{description:"YAML",accept:{"text/yaml":[".yml",".yaml"]}}]});handle=h;loadText(await(await h.getFile()).text(),h.name)}
+  catch(e){if(e.name!=="AbortError")alert(e.message)}
+ }else{handle=null;V("fileIn").click()}
+}
+function validate(){
+ const p=[];
+ for(const n in Q){unlockOf(Q[n]).forEach(u=>{if(!(u in Q))p.push(t("wUnlock",n,u))});if(!condsOf(Q[n]).length)p.push(t("wCond",n))}
+ return p;
+}
+async function save(){
+ if(!commit())return;
+ const pr=validate();
+ if(pr.length&&!confirm(pr.slice(0,12).join("\n")+(pr.length>12?"\n"+t("more",pr.length-12):"")+"\n\n"+t("saveAny")))return;
+ const txt=dump();
+ if(handle&&handle.createWritable){
+  try{const w=await handle.createWritable();await w.write(txt);await w.close();dirty=false;upd();return status(t("saved",fname))}
+  catch(e){if(e.name==="AbortError")return}
+ }
+ dl(txt,fname||"quests.yml");dirty=false;upd();status(t("saved",fname||"quests.yml"));
+}
+async function impF(file){
+ if(!commit())return;
+ let p;try{p=parse(await file.text())}catch(e){return alert(t("readErr",e.message))}
+ const n=Object.keys(p.q).length,a=await ask(t("impAsk",n),[t("merge"),t("replace"),t("cancel")]);
+ if(a<0||a===2)return;
+ Q=a===0?{...Q,...p.q}:p.q;dirty=true;cur=null;suggest();showFirst();upd();status(t("imported",n,file.name));
+}
+
+/* ---------- init ---------- */
+function applyLang(){
+ document.documentElement.lang=L;V("lang").value=L;
+ $$("[data-i]").forEach(e=>{e.textContent=t(e.dataset.i)});
+ $$("[data-ph]").forEach(e=>{e.placeholder=t(e.dataset.ph)});
+ renderList();upd();
+}
+V("cond").innerHTML="<tr><th>#<th data-i=cType><th data-i=cObj><th data-i=cAmt><th data-i=cRm>"+
+ Array.from({length:10},(_,i)=>`<tr><td>${i+1}<td><select id="c${i}t"><option>-</option>${TYPES.map(x=>`<option>${x}</option>`).join("")}</select><td><input id="c${i}o" class="cO" type="text" list="dlObj"><td><input id="c${i}a" type="text" size="8"><td><input id="c${i}r" type="checkbox">`).join("");
+V("pal").innerHTML=Object.keys(COL).map(k=>`<button data-c="&${k}" style="color:${COL[k]}${k==="0"?";background:#888;border-color:#888":""}">&amp;${k}</button>`).join("")+
+ ["l","o","n","m","r"].map(k=>`<button data-c="&${k}" style="color:#fff">&amp;${k}</button>`).join("");
+V("pal").addEventListener("mousedown",e=>{
+ const b=e.target.closest("button");if(!b)return;e.preventDefault();
+ const el=lastF;if(!el||!el.isConnected)return status(t("palHint"));
+ el.setRangeText(b.dataset.c,el.selectionStart,el.selectionEnd,"end");el.dispatchEvent(new Event("input",{bubbles:true}));el.focus();
+});
+document.addEventListener("focusin",e=>{
+ if(e.target.matches("#form textarea,#form input:not([type=checkbox])"))lastF=e.target;
+ if(e.target.classList.contains("cO")){
+  const ty=V(e.target.id.replace("o","t")).value,a=[...(S[ty]||[])].sort();
+  V("dlObj").innerHTML=opts(a);V("hint").textContent=a.length?t("hintUsed",ty,a.slice(0,20).join(", ")):"";
+ }
+});
+V("form").addEventListener("input",touch);V("form").addEventListener("change",touch);
+$$("#tabs button").forEach(b=>b.onclick=()=>{
+ $$("#tabs button").forEach(x=>x.classList.toggle("on",x===b));
+ $$(".pane").forEach(p=>p.classList.toggle("on",p.dataset.p===b.dataset.tab));
+});
+V("list").onclick=e=>{const li=e.target.closest("li");if(li)pick(li.dataset.n)};
+V("q").oninput=renderList;
+V("lang").onchange=e=>{L=e.target.value;try{localStorage.setItem("sqLang",L)}catch(x){}applyLang()};
+V("bOpen").onclick=V("bOpen2").onclick=openF;V("bSave").onclick=save;V("bNew").onclick=newQ;V("bDup").onclick=dupQ;V("bDel").onclick=delQ;
+V("bImp").onclick=()=>V("impIn").click();
+V("bExp").onclick=()=>{if(commit()){dl(dump(),fname||"quests.yml");status(t("exported",fname||"quests.yml"))}};
+V("iAdd").onclick=addItem;V("iEdit").onclick=editItem;V("iRm").onclick=rmItem;V("itemList").ondblclick=editItem;
+V("fileIn").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(f){handle=null;loadText(await f.text(),f.name)}};
+V("impIn").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)impF(f)};
+document.addEventListener("dragover",e=>e.preventDefault());
+document.addEventListener("drop",async e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f&&canLeave()){handle=null;loadText(await f.text(),f.name)}});
+document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="s"){e.preventDefault();save()}});
+window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=""}};
+suggest();applyLang();
+</script>
+</body>
+</html>
